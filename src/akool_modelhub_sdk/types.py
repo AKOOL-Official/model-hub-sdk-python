@@ -63,6 +63,7 @@ class Capabilities(Response):
     contract_version: str | None = None
     run_idempotency_v1: StrictBool = False
     idempotency_header: str | None = None
+    idempotency_retention_seconds: int | None = Field(default=None, strict=True)
     task_read_api_key_scope: bool = False
     uploads_api_key: bool = False
     price_preview_prepared_input: bool = False

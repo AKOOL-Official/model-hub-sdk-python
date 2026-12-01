@@ -35,8 +35,10 @@ Media inputs must already be server-accessible HTTPS URLs; no implicit file uplo
 Persist a unique request ID before `tasks.create(..., request_id=saved_id)`.
 `tasks.get(task_uuid)` queries once; `tasks.wait(task_uuid, timeout=600)` waits.
 `run(model_id, input=..., request_id=saved_id)` submits and waits. On an unknown submission
-outcome, recover the original ID and identical input, never a fresh ID. Automatic submit
-retries require backend idempotency. A wait timeout or interruption does not cancel the task.
+outcome, use `SubmissionUnknownError.idempotency_key` to retry the same input with the same
+API key within the advertised retention window. The SDK uses `Idempotency-Key` when advertised
+and bounds automatic retries to that window (up to 30 minutes). A backend without submission
+deduplication receives a single POST. Use the server-returned `task_uuid` to query a task. A wait timeout or interruption does not cancel the task.
 Handle `SubmissionUnknownError`, `TaskFailedError`, `TaskCancelledError` and
 `TaskWaitTimeoutError` separately. Output fields depend on the model's schema.
 

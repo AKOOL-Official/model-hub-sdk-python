@@ -54,9 +54,17 @@ class ProtocolError(ModelHubError):
 
 
 class SubmissionUnknownError(ModelHubError):
-    def __init__(self, message: str, *, candidate_task_uuid: str | None = None, **kwargs):
+    def __init__(
+        self,
+        message: str,
+        *,
+        candidate_task_uuid: str | None = None,
+        idempotency_key: str | None = None,
+        **kwargs,
+    ):
         super().__init__(message, **kwargs)
         self.candidate_task_uuid = candidate_task_uuid
+        self.idempotency_key = idempotency_key
 
 
 class TaskError(ModelHubError):

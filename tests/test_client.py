@@ -78,7 +78,7 @@ async def test_path_attacks_never_send_credentials(model_id):
 
 
 @pytest.mark.asyncio
-async def test_non_idempotent_creation_never_retries_and_retains_candidate():
+async def test_non_idempotent_creation_never_retries_or_guesses_task_id():
     calls = []
 
     def handle(req):
@@ -90,12 +90,14 @@ async def test_non_idempotent_creation_never_retries_and_retains_candidate():
     async with client(handle) as sdk:
         with pytest.raises(SubmissionUnknownError) as caught:
             await sdk.tasks.create("example/video", input={}, request_id="original")
-    assert caught.value.candidate_task_uuid == "original"
+    assert caught.value.candidate_task_uuid is None
+    assert caught.value.idempotency_key == "original"
     assert len(calls) == 1
 
 
 @pytest.mark.asyncio
-async def test_idempotent_retry_uses_identical_body_and_key(monkeypatch):
+@pytest.mark.parametrize("header", ["Idempotency-Key", "X-Request-Id"])
+async def test_idempotent_retry_uses_identical_body_and_key(monkeypatch, header):
     calls = []
 
     async def no_sleep(_):
@@ -106,7 +108,12 @@ async def test_idempotent_retry_uses_identical_body_and_key(monkeypatch):
     def handle(req):
         if req.url.path.endswith("capabilities"):
             return httpx.Response(
-                200, json={"run_idempotency_v1": True, "idempotency_header": "X-Request-Id"}
+                200,
+                json={
+                    "run_idempotency_v1": True,
+                    "idempotency_header": header,
+                    "idempotency_retention_seconds": 1800,
+                },
             )
         calls.append(req)
         if len(calls) == 1:
@@ -120,7 +127,37 @@ async def test_idempotent_retry_uses_identical_body_and_key(monkeypatch):
     assert result.task_uuid == "server-task"
     assert len(calls) == 2
     assert calls[0].content == calls[1].content
-    assert [r.headers["X-Request-Id"] for r in calls] == ["order-1", "order-1"]
+    assert [r.headers[header] for r in calls] == ["order-1", "order-1"]
+
+
+@pytest.mark.asyncio
+async def test_retry_after_cannot_extend_submission_window():
+    calls = []
+
+    def handle(req):
+        if req.method == "GET":
+            return httpx.Response(
+                200,
+                json={
+                    "run_idempotency_v1": True,
+                    "idempotency_header": "Idempotency-Key",
+                    "idempotency_retention_seconds": 1,
+                },
+            )
+        calls.append(req)
+        return httpx.Response(
+            409,
+            json={"error": {"code": "idempotency_in_progress"}},
+            headers={"Retry-After": "2", "X-Request-Id": "trace"},
+        )
+
+    async with client(handle) as sdk:
+        with pytest.raises(SubmissionUnknownError) as caught:
+            await sdk.tasks.create("m", input={})
+    assert len(calls) == 1
+    assert caught.value.idempotency_key == calls[0].headers["Idempotency-Key"]
+    assert caught.value.request_id == "trace"
+    assert caught.value.candidate_task_uuid is None
 
 
 @pytest.mark.asyncio

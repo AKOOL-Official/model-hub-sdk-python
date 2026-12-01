@@ -386,6 +386,16 @@
               }
             }
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -422,6 +432,27 @@
             }
           },
           {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[!-~]+$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Reuse for retries of the same submission within 30 minutes.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Reuse for retries of the same submission within 30 minutes."
+          },
+          {
             "name": "Authorization",
             "in": "header",
             "required": false,
@@ -452,17 +483,6 @@
               ],
               "title": "X-Api-Key"
             }
-          },
-          {
-            "name": "X-Request-Id",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 36
-            },
-            "description": "Task ID and idempotency key. Reuse with identical input to recover the same submission."
           }
         ],
         "requestBody": {
@@ -485,6 +505,26 @@
                 }
               }
             }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           },
           "422": {
             "description": "Validation Error",
@@ -534,8 +574,10 @@
                   "type": "null"
                 }
               ],
+              "description": "Bearer API Key (Bearer sk-xxx)",
               "title": "Authorization"
-            }
+            },
+            "description": "Bearer API Key (Bearer sk-xxx)"
           },
           {
             "name": "X-API-Key",
@@ -550,8 +592,10 @@
                   "type": "null"
                 }
               ],
+              "description": "Legacy API Key (sk-xxx)",
               "title": "X-Api-Key"
-            }
+            },
+            "description": "Legacy API Key (sk-xxx)"
           }
         ],
         "responses": {
@@ -564,6 +608,26 @@
                 }
               }
             }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
           },
           "422": {
             "description": "Validation Error",
@@ -597,7 +661,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "minimum": 0,
               "default": 0,
               "title": "Skip"
             }
@@ -608,8 +671,6 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "maximum": 100,
-              "minimum": 1,
               "default": 20,
               "title": "Limit"
             }
@@ -659,8 +720,10 @@
                   "type": "null"
                 }
               ],
+              "description": "Bearer API Key (Bearer sk-xxx)",
               "title": "Authorization"
-            }
+            },
+            "description": "Bearer API Key (Bearer sk-xxx)"
           },
           {
             "name": "X-API-Key",
@@ -675,8 +738,10 @@
                   "type": "null"
                 }
               ],
+              "description": "Legacy API Key (sk-xxx)",
               "title": "X-Api-Key"
-            }
+            },
+            "description": "Legacy API Key (sk-xxx)"
           }
         ],
         "responses": {
@@ -685,6 +750,9 @@
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Listtasks",
                   "$ref": "#/components/schemas/CustomerTaskListResponse"
                 }
               }
@@ -790,6 +858,16 @@
               }
             }
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -887,15 +965,65 @@
               }
             }
           },
-          "422": {
-            "description": "Validation Error",
+          "401": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Service Unavailable"
           }
         }
       }
@@ -1143,17 +1271,29 @@
           "run_idempotency_v1": {
             "type": "boolean",
             "title": "Run Idempotency V1",
-            "default": true
+            "default": false
           },
           "idempotency_header": {
-            "type": "string",
-            "title": "Idempotency Header",
-            "default": "X-Request-Id"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Header"
           },
           "idempotency_retention_seconds": {
-            "type": "integer",
-            "title": "Idempotency Retention Seconds",
-            "default": 86400
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Retention Seconds"
           },
           "task_read_api_key_scope": {
             "type": "boolean",
@@ -1580,6 +1720,53 @@
           "label"
         ],
         "title": "DynamicParameter"
+      },
+      "ErrorBody": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "details": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Details",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorBody"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "ErrorResponse"
       },
       "ExecutionQueueClass": {
         "type": "string",

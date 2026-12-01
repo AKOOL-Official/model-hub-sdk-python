@@ -372,23 +372,34 @@ class AsyncTasks:
         path = "run/" + safe_id(model_id, model=True)
         if not isinstance(input, dict):
             raise ValueError("input must be a JSON object")
-        request_id = request_id or str(uuid4())
-        safe_id(request_id)
-        headers = {"X-Request-Id": request_id}
-        json.dumps(input, allow_nan=False)  # reject invalid JSON before any paid request
+        request_id = str(uuid4()) if request_id is None else request_id
+        if not isinstance(request_id, str) or not 1 <= len(request_id) <= 128 or not all(
+            "!" <= char <= "~" for char in request_id
+        ):
+            raise ValueError("Invalid submission key")
+        # Snapshot the arguments so caller mutations cannot change a retry.
+        body = json.loads(json.dumps({"input": input, "webhook_url": webhook_url}, allow_nan=False))
         capabilities = await self._client.capabilities()
-        can_retry = (
-            capabilities.run_idempotency_v1 and capabilities.idempotency_header == "X-Request-Id"
-        )
+        header = capabilities.idempotency_header if capabilities.run_idempotency_v1 else None
+        if header not in ("Idempotency-Key", "X-Request-Id"):
+            header = None
+        if header != "Idempotency-Key":
+            safe_id(request_id)
+        retention = capabilities.idempotency_retention_seconds
+        if retention is None:
+            retention = 1800 if header == "X-Request-Id" else 0
+        window = min(1800, retention) if header else 0
+        deadline = time.monotonic() + window if window > 0 else None
         try:
             return parse(
                 TaskSubmission,
                 await self._client._request(
                     "POST",
                     path,
-                    body={"input": input, "webhook_url": webhook_url},
-                    headers=headers,
-                    retry=can_retry,
+                    body=body,
+                    headers={header or "X-Request-Id": request_id},
+                    retry=window > 0,
+                    deadline=deadline,
                 ),
             )
         except ModelHubError as exc:
@@ -400,10 +411,13 @@ class AsyncTasks:
                 details = exc.details if isinstance(exc.details, dict) else {}
                 raise SubmissionUnknownError(
                     "Submission may have succeeded. Recover the original operation; do not create a new one.",
-                    candidate_task_uuid=details.get("task_uuid") or request_id,
+                    candidate_task_uuid=details.get("task_uuid") or (
+                        request_id if header == "X-Request-Id" else None
+                    ),
+                    idempotency_key=request_id,
                     status_code=exc.status_code,
                     code="submission_unknown",
-                    request_id=exc.request_id or request_id,
+                    request_id=exc.request_id,
                     details=details,
                     retry_after=exc.retry_after,
                 ) from exc
